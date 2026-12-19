@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "contextforge-engineering"
+version = "0.1.0"
+description = "Repository-local engineering workflows, focused context and repeatable project checks"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/SpeedyNinja306/ContextForge"
+Documentation = "https://github.com/SpeedyNinja306/ContextForge/blob/main/docs/reference.md"
+Tests = "https://github.com/SpeedyNinja306/ContextForge/actions/workflows/tests.yml"
+
+[project.scripts]
+contextforge = "contextforge.cli:main"
+
+[tool.setuptools]
+packages = ["contextforge"]
+include-package-data = false
+
+[tool.setuptools.package-data]
+contextforge = ["workflows/*.md", "resources/*/*.md"]
