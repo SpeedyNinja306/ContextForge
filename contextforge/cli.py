@@ -34,6 +34,10 @@ def parser() -> argparse.ArgumentParser:
     ctx.add_argument("query")
     ctx.add_argument("--file", action="append", default=[], help="pin a project file (repeatable)")
     ctx.add_argument("--budget", type=int, help="estimated token limit")
+    ctx.add_argument("--dependencies", action="store_true", help="prefer imports of pinned Python or Luau files")
+    reuse = ctx.add_mutually_exclusive_group()
+    reuse.add_argument("--snapshot", action="store_true", help="send full context and save a digest receipt")
+    reuse.add_argument("--since", metavar="ID", help="reuse a packet still available in this session")
     spec = commands.add_parser("spec", help="start a requirements, design and tasks draft")
     spec.add_argument("slug")
     spec.add_argument("--title", required=True)
@@ -81,7 +85,15 @@ def dispatch(args: argparse.Namespace) -> dict:
         budget = config["budget"] if args.budget is None else args.budget
         if not 1 <= budget <= 1000000:
             raise ValueError("Budget must be between 1 and 1000000.")
-        return assemble(root, args.query, budget, args.file)
+        full = assemble(root, args.query, budget, args.file, dependencies=args.dependencies)
+        if args.snapshot or args.since is not None:
+            from .delta import delta, snapshot
+
+            if args.snapshot:
+                return dict(full, snapshot_id=snapshot(root, full), mode="full", reused=[],
+                            full_estimated_tokens=full["estimated_tokens"])
+            return delta(root, full, args.since)
+        return full
     if cmd == "verify":
         return verify(root, config["checks"], config["timeout"], args.approve)
     if cmd == "spec":
@@ -162,9 +174,16 @@ def render(args: argparse.Namespace, data: dict) -> str:
             lines.append(f"Next open task  {data['active']} #{t['number']}  {t['description']}")
     elif cmd in ("workflow", "context"):
         if cmd == "context":
-            print(f"~{data['estimated_tokens']} tokens, {len(data['omitted'])} omitted", file=sys.stderr)
+            if "snapshot_id" in data and data["mode"] == "full":
+                print("ContextForge snapshot " + data["snapshot_id"], file=sys.stderr)
+            stats = f"~{data['estimated_tokens']} tokens, {len(data['omitted'])} omitted"
+            if data.get("mode") == "delta":
+                stats += f", {len(data['reused'])} reused (full ~{data['full_estimated_tokens']})"
+            print(stats, file=sys.stderr)
             for warning in data["warnings"]:
                 print(warning, file=sys.stderr)
+            if "snapshot_id" in data:
+                return data["text"].removesuffix("\n")
         return data["text"].rstrip()
     elif cmd in ("spec", "task"):
         return "\n".join(describe(data))
@@ -189,6 +208,8 @@ def main() -> int:
     args = parser().parse_args()
     try:
         result = dispatch(args)
+        if not args.json and "snapshot_id" in result and hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8", newline="")
         print(json.dumps(result) if args.json else render(args, result))
         return 0 if result.get("ok", True) else 1
     except (ValueError, OSError, RuntimeError) as exc:

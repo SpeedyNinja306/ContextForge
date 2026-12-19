@@ -32,7 +32,7 @@ def _directory(path: Path, create: bool = False) -> Path:
     return path
 
 
-def _paths(root: Path, create: bool = False) -> tuple[Path, Path]:
+def _settings(root: Path) -> tuple[Path, str]:
     base = Path(os.environ.get("CONTEXTFORGE_HOME", "~/.contextforge")).expanduser()
     if not base.is_absolute() or base.resolve().is_relative_to(root):
         raise ValueError("Set CONTEXTFORGE_HOME to an absolute path outside the project.")
@@ -41,6 +41,11 @@ def _paths(root: Path, create: bool = False) -> tuple[Path, Path]:
         raise ValueError("Refusing redirected verification directory. Use a real absolute trust path.")
     base = normalized
     key = hashlib.sha256(os.fsencode(root)).hexdigest()
+    return base, key
+
+
+def _paths(root: Path, create: bool = False) -> tuple[Path, Path]:
+    base, key = _settings(root)
     local = _directory(base / "trust" / key, create)
     runs = _directory(root / ".contextforge" / "runs", create)
     return local, runs

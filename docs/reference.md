@@ -40,6 +40,16 @@ Receipts in `.contextforge/runs/` contain statuses, timings and fingerprints. Co
 
 Source snapshots include file paths, modes and content, including many untracked and ignored files. They exclude task checklists, the handoff, local receipts, common generated files and build/cache directories listed in [verify.py](../contextforge/verify.py). Symlink targets are not traversed. External services, environment variables, dependencies in excluded directories and changes made then reverted during a run can escape detection. Run checks again when those inputs change. Large assets can make verification slower. Prefer tests that leave the checkout unchanged.
 
+## Incremental options for context
+
+| Option | Behavior |
+| --- | --- |
+| `--snapshot` | Emit the full selection and store its ordered section hashes. The snapshot ID appears on stderr or in JSON. |
+| `--since ID` | Recompute the full selection, then reuse unchanged sections from the given packet. Save and use the latest returned ID for each update. Mutually exclusive with `--snapshot`. |
+| `--dependencies` | Prefer one-hop imports and tests referencing explicit Python or Luau pins. Without source pins this has no effect. |
+
+A full response replaces the previous selection. For a delta, retain only paths listed in the current order and replace the bodies supplied. Use full context after any loss of conversation history. Read the [protocol, limits and measurements](incremental.md) before integrating an automated consumer.
+
 ## Retrieval and privacy
 
 Context selection uses file names and words in the first 4 KiB of text. It prioritizes the overview, rules, pinned files, matching spec slugs and handoff. It includes only whole files up to 128 KiB, scans at most 5,000 candidate files and 5,000 directories, and estimates one token per three UTF-8 bytes. The budget range is 1–1,000,000. Under a tight budget, raise the limit or inspect omitted dependencies directly. This is an estimate and cannot guarantee a model's actual token count.

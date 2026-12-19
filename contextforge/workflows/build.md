@@ -8,6 +8,12 @@ For “continue,” run `contextforge resume` and check the handoff against the 
 
 For a small, clear fix, go straight to the affected code and tests. For an existing spec, read its requirements, design, and tasks. Check the applicable repository rules and any relevant standards. Use `contextforge context "slug or symptom"` when you need a focused starting point. Inspect omitted dependencies as needed.
 
+## Refresh context
+
+Use a full read in a new chat. When you expect to revisit a task, add `--snapshot` to the first context command. Only use `--since ID` with the latest ID from this same conversation when you still have the complete earlier content. Discard paths missing from the new list. If the earlier content was summarized, truncated, or unavailable, request a fresh full read. Skip repeat requests when the necessary code is already visible and known to be current.
+
+For Python or Luau, `--dependencies` with an explicit `--file` can surface imports and related tests. Check omissions and pin critical files. Use these options only with ContextForge 0.2 or later.
+
 ## Make the change
 
 - Establish the expected behavior and a test that would catch the failure. Reproduce the issue when feasible.

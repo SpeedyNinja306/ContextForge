@@ -117,7 +117,7 @@ def _read(path: Path, limit: int, *, sample: bool = False) -> str:
     return data.decode("utf-8", errors="ignore" if sample else "strict")
 
 
-def assemble(root: Path, query: str, budget: int, files: list[str]) -> dict:
+def assemble(root: Path, query: str, budget: int, files: list[str], *, dependencies: bool = False) -> dict:
     """Select complete files, estimating one token per three UTF-8 bytes."""
     if budget < 1:
         raise ValueError("Token budget must be positive.")
@@ -131,6 +131,15 @@ def assemble(root: Path, query: str, budget: int, files: list[str]) -> dict:
         _path(root, name)
     candidates = list(dict.fromkeys([*pinned, _HANDOFF, *_discover(root, warnings)]))
     ignored = _ignored(root, candidates, warnings)
+    priority = set()
+    if dependencies and files:
+        from .dependencies import related
+
+        sources = {name: _read(_path(root, name), _MAX_BYTES)
+                   for name in pinned if name not in _REQUIRED and name not in ignored}
+        eligible = {name for name in candidates if name not in ignored and not name.startswith(".")}
+        priority = set(related(sources, eligible))
+    test_hits = []
     words = _words(query)
     ranked = []
     for name in candidates:
@@ -160,8 +169,26 @@ def assemble(root: Path, query: str, budget: int, files: list[str]) -> dict:
             continue
         score = 4 * len(words & _words(path.stem)) + 2 * len(words & _words(name))
         score += len(words & _words(sample))
-        if score:
-            ranked.append((3, -score, name))
+        if dependencies and files and (
+            "tests" in parts or path.name.startswith("test_") or ".spec." in path.name
+        ):
+            # Use the complete test if possible. Python's AST cannot parse a partial sample.
+            try:
+                test_source = _read(path, _MAX_BYTES)
+            except (OSError, ValueError):
+                continue
+            if sources.keys() & set(related({name: test_source}, eligible)):
+                test_hits.append((-score, name))
+                continue
+        if name in priority:
+            # Preserve explicitly named imports ahead of a potentially large test.
+            stem = _words(path.stem)
+            ranked.append((3 if stem and stem <= words else 5, -score, name))
+        elif score:
+            ranked.append((7, -score, name))
+
+    for i, (score, name) in enumerate(sorted(test_hits)):
+        ranked.append((4 if i == 0 else 6, score, name))
 
     sections = []
     included, omitted = [], []

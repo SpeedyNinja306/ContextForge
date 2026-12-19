@@ -45,6 +45,21 @@ Review the proposed changes and the code behind each test command. On a trusted 
 
 These are ordinary prompts. There is no global chat interception, background service or slash-command registration. Each tool decides when to load repository instructions. To check a fresh session, ask it to **name the active spec and next task from the handoff, and cite the file**. If needed, point it directly at `.contextforge/workflows/build.md`.
 
+## Revisit code with less repetition
+
+Start a new conversation with full context. If you expect several edits in one conversation, ask your assistant to save the first snapshot and request only changes while the previous packet is still available.
+
+```sh
+contextforge context "case-fold" --file search.py --snapshot
+contextforge context "case-fold" --file search.py --since SNAPSHOT_ID
+```
+
+Replace `SNAPSHOT_ID` with the ID printed by the last call. Changed files come back in full. After a reset or summary, start again with `--snapshot`. Plain `context` always returns a complete selection.
+
+For Python or Luau projects, try `--dependencies` with `--file` to prioritize imported code and tests under the same budget. Pin any file that must be present. Both options are independent and opt-in.
+
+[How it works and what the benchmarks measured](docs/incremental.md)
+
 ## How the pieces fit
 
 - **Instructions** live in a small managed block in `AGENTS.md`, `CLAUDE.md` and a dedicated `.cursor/rules/contextforge.mdc`. Existing instructions remain in place. Review warnings about overrides and overlapping rules. Conflicting natural-language instructions still need judgment.

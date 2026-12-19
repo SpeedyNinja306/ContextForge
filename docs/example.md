@@ -60,3 +60,9 @@ contextforge status
 ```
 
 Both tasks should be checked. A fresh clone can read the shared handoff after you commit it. It will have no local proof until you approve and run its checks.
+
+## Optional · Refresh within this same session
+
+Run `contextforge context "case-fold" --file search.py --snapshot`. Keep its output and ID. Add a comment to `search.py`, then run the same command with `--since ID` in place of `--snapshot`. Substitute the actual ID. Verify that the new comment is visible and that unchanged sections are referenced. Tiny packets can fall back to a full response.
+
+For the next conversation use a full read again. The persisted handoff still works even if you delete every local snapshot.
