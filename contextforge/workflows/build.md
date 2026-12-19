@@ -4,15 +4,15 @@ Use for implementation, repairs, and continuing an existing task.
 
 ## Pick the work
 
-For “continue,” run `contextforge resume` and check the handoff against the working tree and outstanding tasks. Use `contextforge status` to confirm the intended spec and current task number. Resolve competing task choices with the user if the context is ambiguous.
+For “continue,” a new session or a summarized chat, run `contextforge focus` once. Compare the current checklist, requirements and code with the user's latest instructions. Treat the handoff as a historical note. Resolve conflicts before editing. Confirm ambiguous work with `contextforge status` and select the right `--spec`. If required files do not fit, increase `--budget` or inspect them directly. On older installations use `contextforge resume` and read the relevant records and code.
 
-For a small, clear fix, go straight to the affected code and tests. For an existing spec, read its requirements, design, and tasks. Check the applicable repository rules and any relevant standards. Use `contextforge context "slug or symptom"` when you need a focused starting point. Inspect omitted dependencies as needed.
+For a small fix, inspect the affected code, tests and applicable standards. Pin important paths with `--file`. Review omitted candidates and follow references as needed. Skip repeat requests while current contents are available.
 
-## Refresh context
+## Keep decisions recoverable
 
-Use a full read in a new chat. When you expect to revisit a task, add `--snapshot` to the first context command. Only use `--since ID` with the latest ID from this same conversation when you still have the complete earlier content. Discard paths missing from the new list. If the earlier content was summarized, truncated, or unavailable, request a fresh full read. Skip repeat requests when the necessary code is already visible and known to be current.
+During longer builds, put new confirmed constraints in the active requirements and update design decisions when they change. At a natural stopping point, record progress and the essential source, test or decision paths. Keep open questions separate from confirmed requirements. Leave read-only work untouched.
 
-For Python or Luau, `--dependencies` with an explicit `--file` can surface imports and related tests. Check omissions and pin critical files. Use these options only with ContextForge 0.2 or later.
+Only use `context --since ID` while the corresponding full packet is still visible. If any part was summarized or truncated, recover with `focus`. Never infer that an earlier packet is available from a saved ID.
 
 ## Make the change
 
@@ -25,4 +25,4 @@ For Python or Luau, `--dependencies` with an explicit `--file` can surface impor
 
 Mark a task complete only after verifying its criteria. For example, `contextforge task done export-orders 2` updates the second checkbox. Keep partially verified tasks open and describe the gap.
 
-When work will continue in another session, record a concise handoff with the verified outcome, unresolved issues, and next action. For example, `contextforge handoff --summary "AC2 passed the empty CSV test" --next "Check quoting for multiline fields" --spec export-orders`. Keep secrets and raw logs out of project records.
+When work will continue in another session, record a concise handoff with the verified outcome, unresolved issues, and next action. For example, `contextforge handoff --summary "AC2 passed the empty CSV test" --next "Check quoting for multiline fields" --spec export-orders --file src/export.py --file tests/test_export.py`. Repeat the paths you still need each time you replace the handoff. Keep secrets and raw logs out of project records.

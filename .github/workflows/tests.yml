@@ -42,4 +42,5 @@ jobs:
           contextforge init
           contextforge doctor
           contextforge workflow build
+          contextforge focus
           contextforge detach

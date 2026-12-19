@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from pathlib import Path
+import json
 import re
 import tomllib
 
@@ -78,20 +79,21 @@ def install(root: Path, agents: list[str], dry_run: bool) -> dict:
 
 
 def active_spec(handoff: str) -> str | None:
-    match = re.search(r"^Active spec: ([a-z0-9-]+)$", handoff, re.M)
+    match = re.search(r"^Active spec: ([a-z0-9-]+)$", handoff.split("\n## ", 1)[0], re.M)
     return match[1] if match else None
 
 
 def save_handoff(root: Path, summary: str, next_action: str, slug: str | None,
-                 blockers: str, evidence: str) -> dict:
+                 blockers: str, evidence: str, files: list[str] | None = None) -> dict:
     def line(value):
         return " ".join(value.split())
 
     if not line(summary) or not line(next_action):
         raise ValueError("Provide a summary and next action.")
+    references = f"Files: {json.dumps(files)}\n" if files else ""
     timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
     body = (f"# Handoff\n\nUpdated: {timestamp}\n"
-            f"Active spec: {slug or '(none)'}\n\n"
+            f"Active spec: {slug or '(none)'}\n{references}\n"
             f"## Progress\n\n{line(summary)}\n\n## Verification\n\n{line(evidence)}\n\n"
             f"## Blockers\n\n{line(blockers) or 'None recorded'}\n\n"
             f"## Next action\n\n{line(next_action)}\n")

@@ -7,7 +7,8 @@ from pathlib import Path
 import sys
 
 from . import __version__
-from .context import assemble
+from .context import assemble, validate_pins
+from .focus import focus
 from .project import (MODES, active_spec, configuration, diagnose, install, locate,
                       read_record, save_handoff)
 from .setup import ADAPTERS, remove_adapters
@@ -32,8 +33,12 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser("workflow", help="read a workflow guide").add_argument("mode", choices=MODES)
     ctx = commands.add_parser("context", help="select relevant files within an estimated token budget")
     ctx.add_argument("query")
-    ctx.add_argument("--file", action="append", default=[], help="pin a project file (repeatable)")
-    ctx.add_argument("--budget", type=int, help="estimated token limit")
+    recover = commands.add_parser("focus", help="rebuild the current task from disk after a break or summary")
+    recover.add_argument("query", nargs="?", default="", help="optional hint for related files")
+    recover.add_argument("--spec", help="select a specific spec")
+    for cmd in (ctx, recover):
+        cmd.add_argument("--file", action="append", default=[], help="pin a project file (repeatable)")
+        cmd.add_argument("--budget", type=int, help="estimated token limit")
     ctx.add_argument("--dependencies", action="store_true", help="prefer imports of pinned Python or Luau files")
     reuse = ctx.add_mutually_exclusive_group()
     reuse.add_argument("--snapshot", action="store_true", help="send full context and save a digest receipt")
@@ -59,6 +64,7 @@ def parser() -> argparse.ArgumentParser:
     handoff.add_argument("--summary", required=True)
     handoff.add_argument("--next", required=True)
     handoff.add_argument("--spec", help="active spec slug")
+    handoff.add_argument("--file", action="append", default=[], help="save a path for focus (repeatable)")
     handoff.add_argument("--blockers", default="")
     return p
 
@@ -81,10 +87,12 @@ def dispatch(args: argparse.Namespace) -> dict:
     config = configuration(root)
     if cmd == "workflow":
         return {"text": read_record(root, f"workflows/{args.mode}.md")}
-    if cmd == "context":
+    if cmd in ("context", "focus"):
         budget = config["budget"] if args.budget is None else args.budget
         if not 1 <= budget <= 1000000:
             raise ValueError("Budget must be between 1 and 1000000.")
+        if cmd == "focus":
+            return focus(root, args.query, budget, args.file, args.spec, evidence(latest(root)))
         full = assemble(root, args.query, budget, args.file, dependencies=args.dependencies)
         if args.snapshot or args.since is not None:
             from .delta import delta, snapshot
@@ -119,7 +127,8 @@ def dispatch(args: argparse.Namespace) -> dict:
     if cmd == "handoff":
         if args.spec is not None and args.spec not in {s["slug"] for s in specs}:
             raise ValueError(f"Unknown spec {args.spec!r}. See contextforge status.")
-        return save_handoff(root, args.summary, args.next, args.spec, args.blockers, evidence(receipt))
+        return save_handoff(root, args.summary, args.next, args.spec, args.blockers,
+                            evidence(receipt), validate_pins(root, args.file))
     handoff = read_record(root, "handoff.md")
     active = active_spec(handoff)
     warnings = []
@@ -172,14 +181,17 @@ def render(args: argparse.Namespace, data: dict) -> str:
         if data["next_task"]:
             t = data["next_task"]
             lines.append(f"Next open task  {data['active']} #{t['number']}  {t['description']}")
-    elif cmd in ("workflow", "context"):
-        if cmd == "context":
+    elif cmd in ("workflow", "context", "focus"):
+        if cmd != "workflow":
             if "snapshot_id" in data and data["mode"] == "full":
                 print("ContextForge snapshot " + data["snapshot_id"], file=sys.stderr)
             stats = f"~{data['estimated_tokens']} tokens, {len(data['omitted'])} omitted"
             if data.get("mode") == "delta":
                 stats += f", {len(data['reused'])} reused (full ~{data['full_estimated_tokens']})"
             print(stats, file=sys.stderr)
+            if cmd == "focus" and data["omitted"]:
+                print("Inspect if relevant (first 5 omitted): " + ", ".join(data["omitted"][:5]),
+                      file=sys.stderr)
             for warning in data["warnings"]:
                 print(warning, file=sys.stderr)
             if "snapshot_id" in data:

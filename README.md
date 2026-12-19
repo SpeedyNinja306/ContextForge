@@ -40,10 +40,23 @@ Review the proposed changes and the code behind each test command. On a trusted 
 | “Plan case-insensitive search. Keep the current API.” | Plan names affected files, tradeoffs and tests. |
 | “Spec this change and cover Unicode and empty input.” | Spec writes requirements, design and a task list. |
 | “Build the first task and leave a handoff.” | Build implements the change, checks it and records what remains. |
-| “Continue where we left off.” | Build reads the handoff and checks the current tree before resuming. |
+| “Continue where we left off.” | Build runs `contextforge focus` and checks the active task against the current files. |
 | “Review the diff against the spec.” | Review reports concrete regressions and missing evidence. |
 
 These are ordinary prompts. There is no global chat interception, background service or slash-command registration. Each tool decides when to load repository instructions. To check a fresh session, ask it to **name the active spec and next task from the handoff, and cite the file**. If needed, point it directly at `.contextforge/workflows/build.md`.
+
+## Recover after a summary
+
+During a build, save confirmed requirements in the spec. Ask your assistant to leave a handoff with the key source and test paths. In the next session, say **“Continue where we left off.”** The installed instructions tell the assistant to run the second command.
+
+```sh
+contextforge handoff --spec case-fold --file search.py --file check.py --summary "Basic matching passes" --next "Test Unicode"
+contextforge focus
+```
+
+`focus` reads the current files from disk every time. It brings back the project rules, active requirements, design, task list, handoff and pinned files. Local check status appears separately from historical claims. Missing or oversized required files produce an error. Related files compete for the remaining budget.
+
+ContextForge cannot detect a chat reset or recover a decision that only appeared in conversation. If your assistant misses the cue, ask it to run `contextforge focus` before editing. No snapshot ID is needed.
 
 ## Revisit code with less repetition
 
@@ -79,7 +92,7 @@ python -m pip install --upgrade --force-reinstall "git+https://github.com/Speedy
 contextforge --version
 ```
 
-Re-run `contextforge init` to add missing files. Existing project records, customized workflows and edited instruction blocks are preserved. Review changes to the bundled templates manually after upgrades.
+Preview with `contextforge init --dry-run`, then re-run `contextforge init` to add missing files and upgrade intact managed instructions. Use the same `--agents` selection as before. Existing project records, customized workflows and edited instruction blocks are preserved. Review changes to the bundled templates manually after upgrades.
 
 Run `contextforge detach --dry-run` and then `contextforge detach` to remove intact managed instructions. Keep or remove the remaining project records as appropriate. To uninstall the CLI, use `python -m pip uninstall contextforge-engineering`.
 

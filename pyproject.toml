@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "contextforge-engineering"
-version = "0.2.0"
+version = "0.3.0"
 description = "Repository-local engineering workflows, focused context and repeatable project checks"
 readme = "README.md"
 requires-python = ">=3.11"

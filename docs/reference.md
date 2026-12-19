@@ -13,7 +13,8 @@ Run `contextforge --help` or add `--help` to any command. Place global options b
 | `task done search 1` | Check off a task with current passing evidence. When no checks exist, supply `--manual "what you observed"` to record the observation beside the task. |
 | `task reopen search 1` | Reopen a task. Historical manual observations remain in the file. |
 | `verify [--approve]` | Run reviewed checks in order and store a local receipt. |
-| `handoff --summary "..." --next "..." [--spec search] [--blockers "..."]` | Replace the project handoff with progress, evidence, blockers and the next action. |
+| `handoff --summary "..." --next "..." [--spec search] [--file src/search.py] [--blockers "..."]` | Replace the project handoff with progress, evidence, blockers and the next action. |
+| `focus [query] [--spec search] [--file path] [--budget 4000]` | Recover a complete selection from the current checkout. No previous packet or ID required. |
 | `status` / `resume` | Show all specs and local checks, or read the handoff with the active checklist. If there is only one spec, it is the default. |
 | `detach [--dry-run]` | Remove intact managed blocks. Preserve other instructions and project knowledge. |
 
@@ -40,6 +41,15 @@ Receipts in `.contextforge/runs/` contain statuses, timings and fingerprints. Co
 
 Source snapshots include file paths, modes and content, including many untracked and ignored files. They exclude task checklists, the handoff, local receipts, common generated files and build/cache directories listed in [verify.py](../contextforge/verify.py). Symlink targets are not traversed. External services, environment variables, dependencies in excluded directories and changes made then reverted during a run can escape detection. Run checks again when those inputs change. Large assets can make verification slower. Prefer tests that leave the checkout unchanged.
 
+## Recover a task with focus
+
+Use `contextforge focus` at a session boundary or after a summary. It reads the current working tree, including uncommitted changes. It does not run checks or consult snapshot IDs. It reports local verification independently of any claims in the handoff. Review discrepancies before editing. A summary can be wrong, and a passing check can miss a requirement.
+
+1. The handoff selects the active spec. With no selection, a single spec is the default and multiple specs need `--spec`. A missing target fails explicitly. Selecting a different spec excludes the previous handoff and its saved paths. Work without specs can use the handoff alone.
+2. Project overview, rules, active requirements, design, tasks, applicable handoff and every pinned file must fit in full. Repeat `handoff --file` for essential source, test and decision paths relative to the project root. Each handoff replaces the previous list. Only paths are recorded. Repeat `focus --file` for extra files this time only. Missing, excluded or oversized pins stop recovery. Correct the path or use a larger `--budget` if needed.
+3. Related Python and Luau imports and tests, plus filename matches, can use the remaining space. The query defaults to the first open task, or the next action for work without a spec. Pin required data files, workflow guides and templates explicitly. Standard error lists up to five omitted candidates. Use `contextforge --json focus` for the full included and omitted lists. Candidates are a heuristic subset of the repository.
+4. Read applicable directory instructions and inspect relevant omissions directly. Record new constraints during the build so the next recovery can find them. The CLI cannot observe when a chat loses context.
+
 ## Incremental options for context
 
 | Option | Behavior |
@@ -54,8 +64,8 @@ A full response replaces the previous selection. For a delta, retain only paths 
 
 Context selection uses file names and words in the first 4 KiB of text. It prioritizes the overview, rules, pinned files, matching spec slugs and handoff. It includes only whole files up to 128 KiB, scans at most 5,000 candidate files and 5,000 directories, and estimates one token per three UTF-8 bytes. The budget range is 1–1,000,000. Under a tight budget, raise the limit or inspect omitted dependencies directly. This is an estimate and cannot guarantee a model's actual token count.
 
-Git ignore checks, path restrictions and sensitive filename filters reduce accidental exposure. Without Git ignore support, source below a `.gitignore` is conservatively excluded. Secrets embedded in ordinary text can still appear. Inspect selected files before sharing them. Your coding tool has its own permissions and data handling. These filters apply only to the CLI context command.
+Git ignore checks, path restrictions and sensitive filename filters reduce accidental exposure. Without Git ignore support, source below a `.gitignore` is conservatively excluded. Secrets embedded in ordinary text can still appear. Inspect selected files before sharing them. Your coding tool has its own permissions and data handling. These filters apply to CLI context selection, recovery and handoff file pins. Written summaries are not scanned for secrets.
 
 ## Sharing and upgrading
 
-Track project records and chosen tool instructions. Exclude `.contextforge/runs/` and `.contextforge/local/`. Inspect existing ignore rules if setup preserved an old `.contextforge/.gitignore`. Never commit credentials or customer data. In a new checkout, review the current commands and code before approving. To upgrade, reinstall from the desired Git revision and review template differences before editing shared guidance.
+Track project records and chosen tool instructions. Exclude `.contextforge/runs/` and `.contextforge/local/`. Inspect existing ignore rules if setup preserved an old `.contextforge/.gitignore`. Never commit credentials or customer data. In a new checkout, review the current commands and code before approving. To upgrade, reinstall from the desired Git revision and review template differences before editing shared guidance. Re-run `init` with your chosen agents to upgrade intact managed blocks. Preview with `--dry-run`. Customized blocks and existing workflows stay in place.

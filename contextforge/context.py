@@ -117,7 +117,22 @@ def _read(path: Path, limit: int, *, sample: bool = False) -> str:
     return data.decode("utf-8", errors="ignore" if sample else "strict")
 
 
-def assemble(root: Path, query: str, budget: int, files: list[str], *, dependencies: bool = False) -> dict:
+def validate_pins(root: Path, files: list[str]) -> list[str]:
+    """Check shared references before replacing a handoff. Recheck on every read."""
+    names = list(dict.fromkeys(f.replace("\\", "/").removeprefix("./") for f in files))
+    for name in names:
+        _path(root, name)
+    if names:
+        ignored = _ignored(root, names, [])
+        for name in names:
+            if name in ignored:
+                raise ValueError(f"Context file is ignored by Git or cannot be checked: {name}")
+            _read(_path(root, name), _MAX_BYTES)
+    return names
+
+
+def assemble(root: Path, query: str, budget: int, files: list[str], *,
+             dependencies: bool = False, recovery_header: str = "") -> dict:
     """Select complete files, estimating one token per three UTF-8 bytes."""
     if budget < 1:
         raise ValueError("Token budget must be positive.")
@@ -132,11 +147,16 @@ def assemble(root: Path, query: str, budget: int, files: list[str], *, dependenc
     candidates = list(dict.fromkeys([*pinned, _HANDOFF, *_discover(root, warnings)]))
     ignored = _ignored(root, candidates, warnings)
     priority = set()
+    sources = {}
     if dependencies and files:
         from .dependencies import related
 
-        sources = {name: _read(_path(root, name), _MAX_BYTES)
-                   for name in pinned if name not in _REQUIRED and name not in ignored}
+        for name in pinned:
+            if not name.startswith(".") and name not in ignored:
+                try:
+                    sources[name] = _read(_path(root, name), _MAX_BYTES)
+                except (OSError, ValueError) as exc:
+                    raise ValueError(f"Cannot include {name}: {exc}") from exc
         eligible = {name for name in candidates if name not in ignored and not name.startswith(".")}
         priority = set(related(sources, eligible))
     test_hits = []
@@ -151,12 +171,15 @@ def assemble(root: Path, query: str, budget: int, files: list[str], *, dependenc
             ranked.append((0, 0, name))
             continue
         if name == _HANDOFF:
-            if (root / name).is_file():
+            if not recovery_header and (root / name).is_file():
                 ranked.append((2, 0, name))
             continue
         parts = name.split("/")
+        if recovery_header and (name.startswith((".contextforge/workflows/", ".contextforge/templates/"))
+                                or Path(name).suffix.lower() in {".json", ".xml", ".yaml", ".yml", ".toml"}):
+            continue
         if parts[:2] == [_HOME, "specs"]:
-            if len(parts) != 4 or parts[3] not in {"requirements.md", "design.md", "tasks.md"}:
+            if recovery_header or len(parts) != 4 or parts[3] not in {"requirements.md", "design.md", "tasks.md"}:
                 continue
             slug_words = _words(parts[2])
             if parts[2].lower() in query.lower() or (slug_words and slug_words <= words):
@@ -167,9 +190,11 @@ def assemble(root: Path, query: str, budget: int, files: list[str], *, dependenc
             sample = _read(path, _SAMPLE, sample=True)
         except (OSError, ValueError):
             continue
-        score = 4 * len(words & _words(path.stem)) + 2 * len(words & _words(name))
+        stem = _words(path.stem)
+        path_match = len(words & stem)
+        score = 4 * path_match + 2 * len(words & _words(name))
         score += len(words & _words(sample))
-        if dependencies and files and (
+        if sources and (
             "tests" in parts or path.name.startswith("test_") or ".spec." in path.name
         ):
             # Use the complete test if possible. Python's AST cannot parse a partial sample.
@@ -182,34 +207,34 @@ def assemble(root: Path, query: str, budget: int, files: list[str], *, dependenc
                 continue
         if name in priority:
             # Preserve explicitly named imports ahead of a potentially large test.
-            stem = _words(path.stem)
             ranked.append((3 if stem and stem <= words else 5, -score, name))
-        elif score:
+        elif score and (not recovery_header or path_match):
             ranked.append((7, -score, name))
 
     for i, (score, name) in enumerate(sorted(test_hits)):
         ranked.append((4 if i == 0 else 6, score, name))
 
-    sections = []
+    sections = [recovery_header]
     included, omitted = [], []
-    used = 0
+    used = len(recovery_header.encode("utf-8"))
     # Stable ordering preserves mandatory and explicit paths ahead of ranked results.
     for _, _, name in sorted(ranked, key=lambda item: item[:2]):
         try:
-            content = _read(_path(root, name), _MAX_BYTES)
+            content = sources[name] if name in sources else _read(_path(root, name), _MAX_BYTES)
         except (OSError, ValueError) as exc:
             if name in pinned:
                 raise ValueError(f"Cannot include {name}: {exc}") from exc
             omitted.append(name)
             continue
         fence = "`" * max(3, 1 + max(map(len, re.findall(r"`+", content)), default=0))
-        section = f"## {name}\n{fence}\n{content.rstrip()}\n{fence}\n\n"
+        body = content.removesuffix("\n") if recovery_header else content.rstrip()
+        section = f"## {name}\n{fence}\n{body}\n{fence}\n\n"
         size = len(section.encode("utf-8"))
         if used + size > budget * 3:
             if name in pinned:
                 raise ValueError(
                     f"Budget too small for {name}. Increase to at least {(used + size + 2) // 3} "
-                    "estimated tokens or shorten the required files."
+                    "estimated tokens with --budget or shorten the required files."
                 )
             omitted.append(name)
             continue

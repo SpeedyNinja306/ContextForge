@@ -38,7 +38,7 @@ Replace the function body with `return [name for name in names if query.casefold
 ```sh
 contextforge verify
 contextforge task done case-fold 1
-contextforge handoff --spec case-fold --summary "AC1 passed. Original spelling preserved." --next "Add a Unicode regression test for AC2."
+contextforge handoff --spec case-fold --file search.py --file check.py --summary "AC1 passed. Original spelling preserved." --next "Add a Unicode regression test for AC2."
 ```
 
 ## Session two · Resume and verify
@@ -46,16 +46,15 @@ contextforge handoff --spec case-fold --summary "AC1 passed. Original spelling p
 Open a fresh terminal in the same folder. Or ask a new coding chat to continue the active task and show its evidence.
 
 ```sh
-contextforge resume
-contextforge context "case-fold" --file search.py
+contextforge focus
 ```
 
-The first task should be checked. The second should be open. Append `assert search("STRASSE", ["Straße"]) == ["Straße"]` to `check.py` and run `contextforge status`. The previous receipt should now show as stale.
+Compare the recovery output with both files on disk. It should include the complete current spec and both pinned files, even if no chat history remains. The first task should be checked. The second should be open. Append `assert search("STRASSE", ["Straße"]) == ["Straße"]` to `check.py` and run `contextforge status`. The previous receipt should now show as stale.
 
 ```sh
 contextforge verify
 contextforge task done case-fold 2
-contextforge handoff --spec case-fold --summary "AC1 and AC2 passed." --next "Review the change before merging."
+contextforge handoff --spec case-fold --file search.py --file check.py --summary "AC1 and AC2 passed." --next "Review the change before merging."
 contextforge status
 ```
 

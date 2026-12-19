@@ -13,7 +13,7 @@ ADAPTERS = {
     "cursor": ".cursor/rules/contextforge.mdc",
 }
 _DIRECTORIES = ("standards", "templates", "decisions", "specs")
-_GUIDE = """## ContextForge
+_GUIDE_V1 = """## ContextForge
 
 Use ordinary language. Apply this guide once even if several tools load it.
 Respect existing project and directory rules. Surface conflicts before making changes.
@@ -32,6 +32,12 @@ No special command is required. Apply only the relevant steps.
   Report skipped or failing checks honestly.
 - If the CLI is unavailable, consult the records directly. Never claim unrun checks passed.
 """
+_GUIDE = _GUIDE_V1.replace(
+    "For current work use `contextforge status` or `contextforge resume`.",
+    "On continuation or after summarization, run `contextforge focus` once. Check current files before edits.\n"
+    "During builds, record confirmed constraints in the spec and save key paths with `contextforge handoff --file`.\n"
+    "If focus is unavailable, use `contextforge resume` and read the active spec and sources directly.",
+)
 _CURSOR = """---
 description: ContextForge repository workflows
 alwaysApply: true
@@ -119,11 +125,12 @@ def _target(root: Path, name: str, *, directory: bool = False) -> Path:
     return path
 
 
-def _block(agent: str, prior: str, newline: bytes) -> bytes:
+def _block(agent: str, prior: str, newline: bytes, version: int = 2) -> bytes:
     # The marker records whether we created the file and how much padding to remove.
     pad = {"created": "", "empty": "", "pad0": "", "pad1": "\n", "pad2": "\n\n"}[prior]
     header = _CURSOR if agent == "cursor" else ""
-    text = f"{pad}{header}{_BEGIN} v1 {prior} -->\n{_GUIDE}{_END}\n"
+    guide = _GUIDE if version == 2 else _GUIDE_V1
+    text = f"{pad}{header}{_BEGIN} v{version} {prior} -->\n{guide}{_END}\n"
     return text.encode().replace(b"\n", newline)
 
 
@@ -134,10 +141,11 @@ def _adapter(agent: str, old: bytes | None, removing: bool, warnings: list[str])
         if data.count(_BEGIN.encode()) == data.count(_END.encode()) == 1:
             for prior in ("created", "empty", "pad0", "pad1", "pad2"):
                 for newline in (b"\n", b"\r\n"):
-                    block = _block(agent, prior, newline)
+                    latest = _block(agent, prior, newline)
+                    block = latest if latest in data else _block(agent, prior, newline, version=1)
                     if block in data:
                         if not removing:
-                            return old
+                            return data.replace(block, latest, 1)
                         remaining = data.replace(block, b"", 1)
                         return None if not remaining and prior == "created" else remaining
         warnings.append(f"{name}: edited, incomplete or duplicate managed block. Review manually.")
