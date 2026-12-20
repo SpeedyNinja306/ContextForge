@@ -54,7 +54,9 @@ contextforge handoff --spec case-fold --file search.py --file check.py --summary
 contextforge focus
 ```
 
-`focus` reads the current files from disk every time. It brings back the project rules, active requirements, design, task list, handoff and pinned files. Local check status appears separately from historical claims. Missing or oversized required files produce an error. Related files compete for the remaining budget.
+`focus` reads the current files from disk every time. It brings back the project rules, active requirements, design, task list, handoff and pinned files. Local check status appears separately from historical claims. Missing or oversized required files produce an error.
+
+By default, related files compete for the remaining token budget. To remove the combined size limit for `focus` and `context`, set `budget = "unlimited"` at the top level of `.contextforge/config.toml`. For one request, use `--budget unlimited`. Selection rules, per-file limits and privacy filters still apply.
 
 ContextForge cannot detect a chat reset or recover a decision that only appeared in conversation. If your assistant misses the cue, ask it to run `contextforge focus` before editing. No snapshot ID is needed.
 

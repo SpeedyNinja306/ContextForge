@@ -16,6 +16,15 @@ from .specs import add_task, create_spec, list_specs, set_task
 from .verify import latest, verify
 
 
+def _budget_arg(value: str) -> int | None:
+    if value == "unlimited":
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected a token count or 'unlimited'") from None
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="contextforge", description=__doc__)
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -31,14 +40,15 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser("status", help="list tasks, draft gaps and verification state")
     commands.add_parser("resume", help="read the last handoff and find the next open task")
     commands.add_parser("workflow", help="read a workflow guide").add_argument("mode", choices=MODES)
-    ctx = commands.add_parser("context", help="select relevant files within an estimated token budget")
+    ctx = commands.add_parser("context", help="select relevant files for a task")
     ctx.add_argument("query")
     recover = commands.add_parser("focus", help="rebuild the current task from disk after a break or summary")
     recover.add_argument("query", nargs="?", default="", help="optional hint for related files")
     recover.add_argument("--spec", help="select a specific spec")
     for cmd in (ctx, recover):
         cmd.add_argument("--file", action="append", default=[], help="pin a project file (repeatable)")
-        cmd.add_argument("--budget", type=int, help="estimated token limit")
+        cmd.add_argument("--budget", type=_budget_arg, default=argparse.SUPPRESS,
+                         metavar="N|unlimited", help="override the project's estimated token limit")
     ctx.add_argument("--dependencies", action="store_true", help="prefer imports of pinned Python or Luau files")
     reuse = ctx.add_mutually_exclusive_group()
     reuse.add_argument("--snapshot", action="store_true", help="send full context and save a digest receipt")
@@ -88,8 +98,8 @@ def dispatch(args: argparse.Namespace) -> dict:
     if cmd == "workflow":
         return {"text": read_record(root, f"workflows/{args.mode}.md")}
     if cmd in ("context", "focus"):
-        budget = config["budget"] if args.budget is None else args.budget
-        if not 1 <= budget <= 1000000:
+        budget = getattr(args, "budget", config["budget"])
+        if budget is not None and not 1 <= budget <= 1_000_000:
             raise ValueError("Budget must be between 1 and 1000000.")
         if cmd == "focus":
             return focus(root, args.query, budget, args.file, args.spec, evidence(latest(root)))

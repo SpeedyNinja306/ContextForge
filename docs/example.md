@@ -49,6 +49,8 @@ Open a fresh terminal in the same folder. Or ask a new coding chat to continue t
 contextforge focus
 ```
 
+For a larger task, try `contextforge focus --budget unlimited`. This removes the combined token limit for this call only. To keep that behavior for both `focus` and `context`, replace the existing `budget` line above `[checks]` in `.contextforge/config.toml` with `budget = "unlimited"`.
+
 Compare the recovery output with both files on disk. It should include the complete current spec and both pinned files, even if no chat history remains. The first task should be checked. The second should be open. Append `assert search("STRASSE", ["Straße"]) == ["Straße"]` to `check.py` and run `contextforge status`. The previous receipt should now show as stale.
 
 ```sh

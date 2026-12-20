@@ -24,7 +24,7 @@ def _references(handoff: str) -> list[str]:
     raise ValueError("Invalid Files header. Repair .contextforge/handoff.md or save a new handoff.")
 
 
-def focus(root: Path, query: str, budget: int, files: list[str], slug: str | None,
+def focus(root: Path, query: str, budget: int | None, files: list[str], slug: str | None,
           verification: str) -> dict:
     handoff = read_record(root, "handoff.md")
     current = active_spec(handoff)
