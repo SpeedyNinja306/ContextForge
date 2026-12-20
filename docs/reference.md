@@ -33,6 +33,10 @@ timeout = 120
 unit = ["python", "-m", "unittest", "discover", "-s", "tests"]
 ```
 
+Use `budget = "unlimited"` above `[checks]` to disable the combined token limit for `focus` and `context`, including snapshots and updates. Omitting the key keeps the default of 4,000 estimated tokens. Numeric budgets accept integers from 1 to 1,000,000.
+
+Override either setting for one call with `--budget unlimited` or a number such as `--budget 6000`. An unlimited selection can produce a large response. Token estimates still appear, and relevance, path, scan and per-file limits still apply.
+
 Use the command that actually runs your tests in your environment. Check that your test runner collects the expected tests. An exit code of zero can also mean zero tests ran. Each check receives an argument array, project root as working directory, no interactive input, and a timeout of 1–86400 seconds. Shell pipelines are unsupported. Windows users may need an explicit executable such as `npm.cmd`.
 
 **Review the repository as well as the arguments.** Commands run with your own permissions and environment. They can execute changed scripts and dependencies. Approval is bound to the checkout path and configured commands. Reusing the same path or switching branches can run different code under that approval. Run in an isolated environment if needed. Use a fresh absolute `CONTEXTFORGE_HOME` outside the checkout for a new trust scope. The default trust directory is `~/.contextforge/trust/`. Never let an agent grant its own approval.
@@ -62,7 +66,7 @@ A full response replaces the previous selection. For a delta, retain only paths 
 
 ## Retrieval and privacy
 
-Context selection uses file names and words in the first 4 KiB of text. It prioritizes the overview, rules, pinned files, matching spec slugs and handoff. It includes only whole files up to 128 KiB, scans at most 5,000 candidate files and 5,000 directories, and estimates one token per three UTF-8 bytes. The budget range is 1–1,000,000. Under a tight budget, raise the limit or inspect omitted dependencies directly. This is an estimate and cannot guarantee a model's actual token count.
+Context selection uses file names and words in the first 4 KiB of text. It prioritizes the overview, rules, pinned files, matching spec slugs and handoff. It includes only whole files up to 128 KiB, scans at most 5,000 candidate files and 5,000 directories, and estimates one token per three UTF-8 bytes. Under a tight budget, raise the limit or inspect omitted dependencies directly. The estimate can differ from a model's actual token count.
 
 Git ignore checks, path restrictions and sensitive filename filters reduce accidental exposure. Without Git ignore support, source below a `.gitignore` is conservatively excluded. Secrets embedded in ordinary text can still appear. Inspect selected files before sharing them. Your coding tool has its own permissions and data handling. These filters apply to CLI context selection, recovery and handoff file pins. Written summaries are not scanned for secrets.
 

@@ -65,6 +65,15 @@ class ContextTests(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 assemble(self.root, "", 5000, [path])
 
+    def test_unlimited_can_exceed_the_largest_numeric_budget(self):
+        names = [f"part{i}.md" for i in range(25)]
+        for name in names:
+            self.write(name, "a" * (120 * 1024))
+        packet = assemble(self.root, "", None, names)
+        self.assertGreater(packet["estimated_tokens"], 1_000_000)
+        self.assertEqual(packet["included"][2:], names)
+        self.assertEqual(packet["omitted"], [])
+
     def test_auth_source_and_password_reset_specs_are_selectable(self):
         self.write("src/auth/login.ts", "export function login() {}")
         self.write(".contextforge/specs/password-reset/design.md", "Reset")

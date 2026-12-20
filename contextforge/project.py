@@ -46,10 +46,14 @@ def configuration(root: Path) -> dict:
         raise ValueError(f"Unknown config.toml keys: {', '.join(sorted(extras))}")
     if type(config.get("schema")) is not int or config["schema"] != 1:
         raise ValueError("config.toml requires schema = 1")
-    for key, default in (("budget", 4000), ("timeout", 120)):
-        value = config.setdefault(key, default)
-        if type(value) is not int or not 1 <= value <= (86400 if key == "timeout" else 1000000):
-            raise ValueError(f"Invalid {key} in config.toml. Use a positive integer within limits.")
+    budget = config.setdefault("budget", 4000)
+    if budget == "unlimited":
+        config["budget"] = None
+    elif type(budget) is not int or not 1 <= budget <= 1_000_000:
+        raise ValueError('Invalid budget in config.toml. Use 1 to 1000000 or "unlimited".')
+    timeout = config.setdefault("timeout", 120)
+    if type(timeout) is not int or not 1 <= timeout <= 86400:
+        raise ValueError("Invalid timeout in config.toml. Use 1 to 86400 seconds.")
     checks = config.setdefault("checks", {})
     if not isinstance(checks, dict):
         raise ValueError("config.toml needs a [checks] table.")

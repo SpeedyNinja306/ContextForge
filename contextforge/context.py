@@ -131,10 +131,10 @@ def validate_pins(root: Path, files: list[str]) -> list[str]:
     return names
 
 
-def assemble(root: Path, query: str, budget: int, files: list[str], *,
+def assemble(root: Path, query: str, budget: int | None, files: list[str], *,
              dependencies: bool = False, recovery_header: str = "") -> dict:
-    """Select complete files, estimating one token per three UTF-8 bytes."""
-    if budget < 1:
+    """Select whole files. A None budget disables only the aggregate token limit."""
+    if budget is not None and budget < 1:
         raise ValueError("Token budget must be positive.")
     root = root.resolve()
     warnings: list[str] = []
@@ -230,7 +230,7 @@ def assemble(root: Path, query: str, budget: int, files: list[str], *,
         body = content.removesuffix("\n") if recovery_header else content.rstrip()
         section = f"## {name}\n{fence}\n{body}\n{fence}\n\n"
         size = len(section.encode("utf-8"))
-        if used + size > budget * 3:
+        if budget is not None and used + size > budget * 3:
             if name in pinned:
                 raise ValueError(
                     f"Budget too small for {name}. Increase to at least {(used + size + 2) // 3} "

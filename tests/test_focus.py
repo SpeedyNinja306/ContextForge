@@ -108,6 +108,40 @@ class FocusTest(unittest.TestCase):
         self.source.unlink()
         self.assertIn("cart.py", self.cli("focus", fail=True))
 
+    def test_unlimited_config_and_per_call_limits(self):
+        self.record("--file", "cart.py")
+        self.source.write_bytes(b"import money\n" + b"# detail\n" * 3500)
+        (self.records / "config.toml").write_text(
+            'schema = 1\nbudget = "unlimited"\n', encoding="utf-8")
+        for cmd in (["focus"], ["context", "cart", "--file", "cart.py"]):
+            with self.subTest(cmd=cmd):
+                packet = self.cli(*cmd)
+                self.assertIn("cart.py", packet["included"])
+                self.assertGreater(packet["estimated_tokens"], 10000)
+                self.assertIn("cart.py", self.cli(*cmd, "--budget", "4000", fail=True))
+                self.assertEqual(packet, self.cli(*cmd))
+
+    def test_unlimited_override_keeps_file_selection_and_safety_checks(self):
+        self.record("--file", "cart.py")
+        (self.root / "money.py").write_bytes(b"# detail\n" * 3000)
+        (self.root / "unrelated.py").write_bytes(b"x = 1\n")
+        (self.root / "secret.json").write_bytes(b"{}")
+        (self.records / "config.toml").write_bytes(b"schema = 1\n")
+        self.assertIn("money.py", self.cli("focus")["omitted"])
+        packet = self.cli("focus", "--budget", "unlimited")
+        self.assertIn("money.py", packet["included"])
+        self.assertNotIn("unrelated.py", packet["included"])
+        self.cli("context", "cart", "--budget", "unlimited", "--file", "secret.json", fail=True)
+        self.source.write_bytes(b"x" * (128 * 1024 + 1))
+        self.assertIn("cart.py", self.cli("focus", "--budget", "unlimited", fail=True))
+
+    def test_invalid_limits_are_not_unlimited(self):
+        for value in ("0", "1000001", "true", '"4000"', '"unlimted"'):
+            with self.subTest(value=value):
+                (self.records / "config.toml").write_text(
+                    f"schema = 1\nbudget = {value}\n", encoding="utf-8")
+                self.assertIn("budget", self.cli("focus", fail=True).lower())
+
     def test_ambiguous_and_missing_specs(self):
         self.cli("spec", "alpha", "--title", "Alpha")
         self.assertEqual(self.cli("focus")["active"], "alpha")
